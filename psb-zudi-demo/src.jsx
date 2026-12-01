@@ -20,7 +20,7 @@ const programs = [
   ['DAYAH', 'Pembinaan Dayah', 'Contoh kegiatan mengaji, pembiasaan ibadah, dan pembinaan adab dalam keseharian santri.'],
 ];
 const stories = [
-  ['pawai-taaruf.jpg', 'Santri membawa spanduk Pawai Ta’aruf', 'Kegiatan', 'Mengenal keseharian santri', 'Dokumentasi pawai ta’aruf santri baru.'],
+  ['pawai-taaruf.jpg', 'Santri membawa spanduk Pawai Ta’aruf', 'Kegiatan', 'Pawai ta’aruf santri baru', 'Dokumentasi pawai ta’aruf santri baru.'],
   ['prestasi-santri.jpg', 'Santri berfoto bersama piala dan piagam', 'Prestasi', 'Apresiasi untuk santri berprestasi', 'Dokumentasi santri bersama piala dan piagam setelah mengikuti perlombaan.'],
   ['kegiatan-bersama.jpg', 'Peserta duduk bersama dalam kegiatan dayah', 'Agenda', 'Pengenalan program bagi calon wali', 'Contoh agenda untuk mengenal program pendidikan, fasilitas, dan tahapan penerimaan santri baru.'],
 ];
@@ -46,6 +46,8 @@ const profileMenu = [
   ['kontak', 'Kontak', 'M3 5h18v14H3zM3 6l9 7 9-7'],
 ];
 const arrow = 'M6 18 18 6M8 6h10v10';
+const nextArrow = 'M4 12h15m-6-6 6 6-6 6';
+const menuIcon = 'M4 6h16M4 12h16M4 18h16';
 
 function Icon({ path }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
@@ -67,7 +69,7 @@ function AdmissionSteps() {
     <ol className="guide-steps" aria-label="Tahapan pendaftaran">
       {steps.map((step, index) => <li key={step}>
         <button type="button" aria-pressed={selected === index} aria-controls="guide-detail" onClick={() => setSelected(index)}>
-          <span aria-hidden="true">0{index + 1}</span>{step}
+          <span aria-hidden="true">{index + 1}</span>{step}
         </button>
       </li>)}
     </ol>
@@ -117,37 +119,49 @@ function SectionIndicator() {
     };
   }, []);
 
-  return <nav className="section-indicator" aria-label="Posisi di beranda">
-    {scrollSections.map(([id, label]) => <a key={id} href={`#${id}`} aria-label={label}
-      title={label} aria-current={id === active ? 'location' : undefined} />)}
+  return <nav className="section-indicator" aria-label="Pintasan bagian beranda">
+    <div className="shell section-links">
+      {scrollSections.map(([id, label]) => <a key={id} href={`#${id}`}
+        aria-current={id === active ? 'location' : undefined}>{label}</a>)}
+    </div>
   </nav>;
 }
 
 function App() {
   const [data, setData] = useState(readDemo);
-  const [portal, setPortal] = useState(location.hash === '#psb');
   const [mode, setMode] = useState('register');
   const [edit, setEdit] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef(null);
   const heading = useRef(null);
+  const registrationDialog = useRef(null);
+  const registrationBody = useRef(null);
   const account = data.accounts[data.email];
   const draft = account?.draft ?? {};
   const registration = account?.registration;
   const stage = !account ? 0 : registration ? 3 : account.review && !edit ? 2 : 1;
 
   useEffect(() => {
-    function syncRoute() {
-      setPortal(location.hash === '#psb');
+    function openFromHash() {
+      if (location.hash !== '#psb') return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      const dialog = registrationDialog.current;
+      if (!dialog.open) dialog.showModal();
     }
-    window.addEventListener('hashchange', syncRoute);
-    return () => window.removeEventListener('hashchange', syncRoute);
+
+    if (location.hash === '#psb') openFromHash();
+    else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
   }, []);
 
   useEffect(() => {
-    if (portal) heading.current?.focus();
-    else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [portal, stage, mode, registration?.paid]);
+    if (!registrationDialog.current.open) return;
+    registrationBody.current.scrollTop = 0;
+    heading.current.focus({ preventScroll: true });
+  }, [stage, mode, registration?.paid]);
 
   function save(next) {
     try {
@@ -197,39 +211,71 @@ function App() {
     updateAccount({ registration: { code, paid: false } });
   }
 
+  function openRegistration(event, trigger = event.currentTarget) {
+    setError('');
+    const dialog = registrationDialog.current;
+    if (!dialog.open) {
+      trigger.focus({ preventScroll: true });
+      dialog.showModal();
+      registrationBody.current.scrollTop = 0;
+      heading.current.focus({ preventScroll: true });
+    }
+  }
+
+  const registrationLabel = account ? 'Buka pendaftaran' : 'Mulai pendaftaran demo';
+
   return <>
-    <a className="skip-link" href={portal ? "#judul-psb" : "#konten"} onClick={event => { if (portal) { event.preventDefault(); heading.current?.focus(); } }}>Lewati ke konten</a>
-    <header className={portal ? "top" : "top profile-top"}><div className="shell nav">
+    <a className="skip-link" href="#konten">Lewati ke konten</a>
+    <header className="top profile-top" onKeyDown={event => {
+      if (menuOpen && event.key === 'Escape' && menuButton.current?.getClientRects().length) {
+        event.preventDefault();
+        setMenuOpen(false);
+        menuButton.current.focus();
+      }
+    }}><div className="shell nav">
       <a className="brand" href="#"><img className="brand-logo" src="/images/logo-zudi.png" alt="" width="58" height="58" /><span>Dayah Terpadu ZUDI<small>Zainatul Ulum Diniyah Islamiyah</small></span></a>
-      <nav aria-label="Navigasi utama">
-        {profileMenu.map(([id, label, path]) => <a key={id} href={`#${id}`}><Icon path={path} />{label}</a>)}
-        <a className="button compact" href="#psb">{account ? 'Buka pendaftaran' : 'Daftar Santri Baru'} <Icon path={arrow} /></a>
+      <button className="landing-menu-toggle" type="button" ref={menuButton}
+        aria-expanded={menuOpen} aria-controls="landing-nav"
+        onClick={() => setMenuOpen(open => !open)}><Icon path={menuIcon} />Menu</button>
+      <nav aria-label="Navigasi utama" id="landing-nav" data-open={menuOpen}>
+        {profileMenu.map(([id, label, path]) => <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}><Icon path={path} />{label}</a>)}
+        <button className="button compact" type="button" aria-haspopup="dialog" onClick={event => {
+          const trigger = menuOpen && menuButton.current?.getClientRects().length
+            ? menuButton.current : event.currentTarget;
+          openRegistration(event, trigger);
+          setMenuOpen(false);
+        }}>{account ? registrationLabel : 'Pendaftaran demo'} <Icon path={nextArrow} /></button>
       </nav>
     </div></header>
-    {!portal && <SectionIndicator />}
     <main id="konten" tabIndex={-1}>
-      {!portal ? <>
         <section className="institution-hero" id="beranda">
           <div className="shell institution-grid">
             <div>
-              <p className="eyebrow hero-badge"><Icon path={profileMenu[0][2]} /> UJONG TANJONG · MEUREUBO</p>
-              <h1><em>Dayah Terpadu ZUDI</em><br />Pendidikan dan<br />kehidupan santri</h1>
-              <p className="institution-name">Zainatul Ulum Diniyah Islamiyah</p>
-              <p className="lead">Kenali kegiatan dan program dayah, lalu lihat tahapan penerimaan santri baru.</p>
-              <div className="hero-actions"><a className="button gold" href="#psb">Daftar Santri Baru <span aria-hidden="true">↗</span></a><a className="hero-secondary" href="#pendidikan">Lihat Program <Icon path={profileMenu[1][2]} /></a></div>
+              <p className="hero-location">Ujong Tanjong · Meureubo</p>
+              <h1>Belajar di <span>Dayah ZUDI</span></h1>
+              <p className="lead">Kenali program MTs, MA, dan pembinaan dayah, lihat kegiatan santri, serta pelajari tahapan penerimaan santri baru.</p>
+              <div className="hero-actions">
+                <button className="button" type="button" aria-haspopup="dialog" onClick={openRegistration}>{registrationLabel} <Icon path={nextArrow} /></button>
+                <a className="hero-secondary" href="#pendidikan">Lihat program</a>
+              </div>
             </div>
-
+            <figure className="hero-photo">
+              <img src="/images/pawai-taaruf.jpg" alt="Santri Dayah ZUDI berjalan bersama membawa spanduk pawai ta’aruf"
+                width="739" height="415" fetchPriority="high" />
+              <figcaption>Pawai ta’aruf santri baru Dayah ZUDI</figcaption>
+            </figure>
           </div>
         </section>
+        <SectionIndicator />
         <div className="profile-content">
           <section className="profile-band" id="profil"><div className="shell split">
-            <div className="profile-collage">
+            <figure className="profile-collage">
+              <img src="/images/kegiatan-madrasah.jpg" alt="Foto bersama pada kegiatan Madrasah Aliyah Zainatul Ulum" width="1600" height="1200" loading="lazy" />
               <img src="/images/foto-bersama-dayah.jpg" alt="Foto bersama di depan panggung kegiatan dayah" width="515" height="388" loading="lazy" />
               <img src="/images/kegiatan-bersama.jpg" alt="Peserta berkumpul dalam kegiatan dayah" width="679" height="450" loading="lazy" />
-              <span className="collage-label">Potret kegiatan<br />Dayah ZUDI</span>
-            </div>
+              <figcaption>Dokumentasi kegiatan madrasah dan dayah</figcaption>
+            </figure>
             <div>
-              <p className="eyebrow">01 / PROFIL LEMBAGA</p>
               <h2>Mengenal ZUDI</h2>
               <p className="profile-lead">Dayah Terpadu Zainatul Ulum Diniyah Islamiyah</p>
               <p>Kenali lingkungan dayah melalui dokumentasi kegiatan dan prestasi santri. Calon wali juga dapat melihat gambaran program dan tahapan penerimaan dalam portal ini.</p>
@@ -238,7 +284,7 @@ function App() {
                 <li><a href="#kabar">Kegiatan dan prestasi santri</a></li>
                 <li><a href="#informasi">Panduan penerimaan</a></li>
               </ul>
-              <a className="button gold" href="#kabar">Lihat kegiatan <Icon path={arrow} /></a>
+              <a className="button gold" href="#kabar">Lihat kegiatan <Icon path={nextArrow} /></a>
             </div>
           </div>
           </section>
@@ -251,7 +297,6 @@ function App() {
 
           <section className="institution-section" id="pendidikan">
             <div className="shell">
-              <p className="eyebrow">02 / PENDIDIKAN</p>
               <h2>Program pendidikan</h2>
               <p className="section-note">Susunan program berikut disiapkan sebagai contoh untuk presentasi.</p>
               <div className="education program-grid">
@@ -267,32 +312,34 @@ function App() {
           </section>
           <section className="institution-section" id="kabar">
             <div className="shell">
-              <p className="eyebrow">03 / BERITA &amp; AGENDA</p>
               <h2>Kehidupan dan prestasi santri</h2>
               <div className="news-grid">
                 {stories.map(([file, alt, category, title, description]) => <article key={title} className="news-item">
                   <img className="news-photo" src={`/images/${file}`} alt={alt} loading="lazy" />
-                  <p className="eyebrow">{category} <span className="tag">Contoh</span></p>
-                  <h3>{title}</h3><p>{description}</p>
+                  <div className="news-copy">
+                    <p className="eyebrow">{category} · Contoh</p>
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                  </div>
                 </article>)}
               </div>
             </div>
           </section>
           <section className="institution-section" id="informasi">
             <div className="shell admissions">
-              <div className="admission-banner"><p className="eyebrow">04 / PENERIMAAN SANTRI BARU</p><h2>Persiapkan pendaftaran</h2></div>
+              <div className="admission-banner"><p className="eyebrow">Penerimaan santri baru · Demo</p><h2>Persiapkan pendaftaran</h2></div>
               <div className="cards">
-                <article><span className="tag">Contoh</span><h3>Jadwal</h3><p>Gelombang 1 · Januari–Maret 2027</p></article>
-                <article><span className="tag">Contoh</span><h3>Persyaratan</h3><p>Biodata calon santri dan wali, serta informasi asal sekolah.</p></article>
-                <article><span className="tag">Contoh</span><h3>Biaya pendaftaran</h3><p>{amount} melalui simulasi BSI.</p></article>
+                <article><h3>Jadwal</h3><p>Contoh gelombang 1 · Januari–Maret 2027</p></article>
+                <article><h3>Persyaratan</h3><p>Biodata calon santri dan wali, serta informasi asal sekolah.</p></article>
+                <article><h3>Biaya pendaftaran</h3><p>{amount} melalui simulasi BSI.</p></article>
               </div>
               <AdmissionSteps />
-              <a className="button" href="#psb">Mulai Pendaftaran Demo <span aria-hidden="true">↗</span></a>
+              <button className="button" type="button" aria-haspopup="dialog" onClick={openRegistration}>{registrationLabel} <Icon path={nextArrow} /></button>
             </div>
           </section>
           <section className="institution-section" id="faq">
             <div className="shell split">
-              <div><p className="eyebrow">PANDUAN UNTUK WALI</p><h2>Pertanyaan umum</h2></div>
+              <div><p className="eyebrow">Panduan untuk wali</p><h2>Pertanyaan umum</h2></div>
               <div className="questions faq-cards">
                 <details name="psb-faq"><summary>Bagaimana cara memulai pendaftaran?</summary><p>Buka portal PSB, buat akun demo, lalu masuk dan lengkapi biodata calon santri serta wali.</p></details>
                 <details name="psb-faq"><summary>Apakah biodata bisa dilanjutkan nanti?</summary><p>Ya. Buka kembali portal di browser yang sama untuk melanjutkan draf.</p></details>
@@ -302,7 +349,7 @@ function App() {
           </section>
           <section className="institution-section" id="kontak">
             <div className="shell split">
-              <div><p className="eyebrow">05 / KONTAK</p><h2>Informasi resmi ZUDI</h2></div>
+              <div><h2>Informasi resmi ZUDI</h2></div>
               <div className="contact-links">
                 <a className="location-card" href="https://maps.app.goo.gl/R5dKQUvnjgdYnULW7" target="_blank" rel="noopener noreferrer">
                   <span className="location-visual" aria-hidden="true">
@@ -328,59 +375,89 @@ function App() {
             </div>
           </section>
         </div>
-      </> : <div className="shell portal">
-        <aside><a href="#" className="back">← Kembali ke profil</a><p className="eyebrow">PORTAL PSB ZUDI</p><h2>Pendaftaran<br/>santri baru</h2>
-          <ol className="steps">{steps.map((step, index) => <li key={step} aria-current={stage === index ? 'step' : undefined}><span>{index < stage || registration?.paid ? '✓' : index + 1}</span>{step}</li>)}</ol>
-          {account && <button className="quiet" onClick={() => { if (save({ ...data, email: '' })) { setMode('login'); setEdit(false); } }}>Keluar dari akun demo</button>}
-        </aside>
-        <section className="panel">
-          <p className="eyebrow">LANGKAH 0{stage + 1} / 04 <span className="tag">Demo</span></p>
-          <h1 id="judul-psb" tabIndex={-1} ref={heading}>{[
-            mode === 'register' ? 'Buat akun wali' : 'Masuk ke akun demo',
-            'Lengkapi biodata', 'Tinjau pendaftaran',
-            registration?.paid ? 'Bukti pembayaran simulasi' : 'Pembayaran pendaftaran',
-          ][stage]}</h1>
-          {error && <p role="alert" className="error">{error}</p>}
-          {stage === 0 && <>
-            <p>{mode === 'register' ? 'Gunakan email fiktif dan kata sandi khusus demo.' : 'Gunakan email dan kata sandi yang Anda buat untuk demo ini.'}</p>
-            <form key={mode} onSubmit={authenticate}>
-              <label>Email demo<input name="email" type="email" placeholder="wali@example.test" required /></label>
-              <label>Kata sandi demo<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={6} required /></label>
-              <button className="button" disabled={busy}>{mode === 'register' ? 'Buat akun' : 'Masuk'}</button>
-            </form>
-            <button className="quiet" disabled={busy} onClick={() => { setError(''); setMode(mode === 'register' ? 'login' : 'register'); }}>{mode === 'register' ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}</button>
-          </>}
-          {stage === 1 && <>
-            <p>Draf tersimpan otomatis di browser ini. Gunakan data fiktif untuk presentasi.</p>
-            <button className="quiet" onClick={() => updateAccount({ draft: example })}>Isi dengan data contoh</button>
-            <form onSubmit={event => { event.preventDefault(); if (updateAccount({ review: true })) setEdit(false); }}>
-              <div className="fields">{fields.map(([key, label, type = 'text']) =>
-                <label key={key}>{label}<input required type={type} pattern={type === 'tel' ? '[0-9]{8,15}' : type === 'text' ? '.*\\S.*' : undefined} value={draft[key] ?? ''} onChange={event => updateAccount({ draft: { ...draft, [key]: event.target.value }, review: false })} /></label>
-              )}</div>
-              <button className="button">Tinjau pendaftaran</button>
-            </form>
-          </>}
-          {stage === 2 && <>
-            <p>Periksa data calon santri dan wali sebelum mengirim pendaftaran demo.</p>
-            <dl>{fields.map(([key, label]) => <React.Fragment key={key}><dt>{label}</dt><dd>{draft[key]}</dd></React.Fragment>)}</dl>
-            <form onSubmit={sendRegistration}><button className="button">Kirim pendaftaran</button></form>
-            <button className="quiet" onClick={() => { if (updateAccount({ review: false })) setEdit(true); }}>Ubah biodata</button>
-          </>}
-          {stage === 3 && <>
-            <p className="notice"><strong>SIMULASI BSI</strong> · Seluruh data tagihan fiktif. Jangan lakukan transfer.</p>
-            <dl>
-              <dt>Nomor pendaftaran</dt><dd>PSB-{registration.code}</dd>
-              <dt>Calon santri</dt><dd>{draft.student}</dd>
-              <dt>Kode simulasi</dt><dd>DEMO-BSI-{registration.code}</dd>
-              <dt>Biaya (Contoh)</dt><dd>{amount}</dd>
-              <dt>Status</dt><dd><span className="tag">{registration.paid ? 'Lunas (Simulasi)' : 'Menunggu Pembayaran'}</span></dd>
-            </dl>
-            {registration.paid ? <button className="button" onClick={() => window.print()}>Cetak bukti simulasi</button> :
-              <button className="button" onClick={() => updateAccount({ registration: { ...registration, paid: true } })}>Simulasikan Pembayaran Berhasil</button>}
-          </>}
-        </section>
-      </div>}
     </main>
+    <dialog className="registration-dialog" ref={registrationDialog} aria-labelledby="registration-title"
+      onCancel={event => { if (busy) event.preventDefault(); }}
+      onClose={() => setError('')}>
+      <div className="registration-layout">
+        <header className="registration-header">
+          <img src="/images/logo-zudi.png" alt="" width="40" height="40" />
+          <div><p id="registration-title">Pendaftaran santri baru</p><small>Dayah Terpadu ZUDI · Demo</small></div>
+          <button className="registration-close" type="button" aria-label="Tutup pendaftaran" disabled={busy}
+            onClick={() => registrationDialog.current.close()}>
+            <Icon path="m6 6 12 12M18 6 6 18" />
+          </button>
+        </header>
+        <div className="registration-scroll" ref={registrationBody}>
+          <ol className="registration-steps" aria-label="Tahapan pendaftaran">
+            {steps.map((step, index) => {
+              const complete = index < stage || registration?.paid;
+              return <li key={step} aria-current={stage === index ? 'step' : undefined} data-complete={complete || undefined}>
+                <span aria-hidden="true">{complete ? '✓' : index + 1}</span>
+                {step}{complete && <span className="sr-only"> selesai</span>}
+              </li>;
+            })}
+          </ol>
+          <section className="registration-content">
+            <p className="registration-progress">Langkah {stage + 1} dari {steps.length}</p>
+            <h2 id="judul-psb" tabIndex={-1} ref={heading} autoFocus>{[
+              mode === 'register' ? 'Buat akun wali' : 'Masuk ke akun demo',
+              'Lengkapi biodata', 'Tinjau pendaftaran',
+              registration?.paid ? 'Bukti pembayaran simulasi' : 'Pembayaran pendaftaran',
+            ][stage]}</h2>
+            {error && <p role="alert" className="error">{error}</p>}
+            {stage === 0 && <>
+              <p>{mode === 'register' ? 'Gunakan email fiktif dan kata sandi khusus demo.' : 'Gunakan email dan kata sandi yang Anda buat untuk demo ini.'}</p>
+              <div className="registration-switch" aria-label="Pilihan akun">
+                <button type="button" aria-pressed={mode === 'register'} disabled={busy} onClick={() => { setMode('register'); setError(''); }}>Buat akun</button>
+                <button type="button" aria-pressed={mode === 'login'} disabled={busy} onClick={() => { setMode('login'); setError(''); }}>Masuk</button>
+              </div>
+              <form key={mode} onSubmit={authenticate}>
+                <label>Email demo<input name="email" type="email" placeholder="wali@example.test" autoComplete="email" required /></label>
+                <label>Kata sandi demo<input name="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} minLength={6} required /></label>
+                <button className="button" disabled={busy}>{busy ? 'Memproses…' : mode === 'register' ? 'Buat akun' : 'Masuk'} <Icon path={nextArrow} /></button>
+              </form>
+            </>}
+            {stage === 1 && <>
+              <p>Draf tersimpan otomatis di browser ini. Gunakan data fiktif untuk presentasi.</p>
+              <button className="quiet" onClick={() => updateAccount({ draft: example })}>Isi dengan data contoh</button>
+              <form onSubmit={event => { event.preventDefault(); if (updateAccount({ review: true })) setEdit(false); }}>
+                <div className="fields">{fields.map(([key, label, type = 'text']) =>
+                  <label key={key}>{label}<input required type={type} pattern={type === 'tel' ? '[0-9]{8,15}' : type === 'text' ? '.*\\S.*' : undefined} value={draft[key] ?? ''} onChange={event => updateAccount({ draft: { ...draft, [key]: event.target.value }, review: false })} /></label>
+                )}</div>
+                <button className="button">Tinjau pendaftaran</button>
+              </form>
+            </>}
+            {stage === 2 && <>
+              <p>Periksa data calon santri dan wali sebelum mengirim pendaftaran demo.</p>
+              <dl>{fields.map(([key, label]) => <React.Fragment key={key}><dt>{label}</dt><dd>{draft[key]}</dd></React.Fragment>)}</dl>
+              <form onSubmit={sendRegistration}><button className="button">Kirim pendaftaran</button></form>
+              <button className="quiet" onClick={() => { if (updateAccount({ review: false })) setEdit(true); }}>Ubah biodata</button>
+            </>}
+            {stage === 3 && <>
+              <p className="notice"><strong>SIMULASI BSI</strong> · Seluruh data tagihan fiktif. Jangan lakukan transfer.</p>
+              <dl>
+                <dt>Nomor pendaftaran</dt><dd>PSB-{registration.code}</dd>
+                <dt>Calon santri</dt><dd>{draft.student}</dd>
+                <dt>Kode simulasi</dt><dd>DEMO-BSI-{registration.code}</dd>
+                <dt>Biaya (Contoh)</dt><dd>{amount}</dd>
+                <dt>Status</dt><dd><span className="tag">{registration.paid ? 'Lunas (Simulasi)' : 'Menunggu Pembayaran'}</span></dd>
+              </dl>
+              {registration.paid ? <button className="button" onClick={() => window.print()}>Cetak bukti simulasi</button> :
+                <button className="button" onClick={() => updateAccount({ registration: { ...registration, paid: true } })}>Simulasikan Pembayaran Berhasil</button>}
+            </>}
+          </section>
+        </div>
+        {account && <footer className="registration-footer">
+          <button className="quiet" type="button" onClick={() => {
+            if (save({ ...data, email: '' })) {
+              setMode('login');
+              setEdit(false);
+            }
+          }}>Keluar dari akun demo</button>
+        </footer>}
+      </div>
+    </dialog>
     <footer><div className="shell"><strong>Nawalogic × ZUDI</strong><span>Demo lokal · Gunakan data fiktif</span></div></footer>
   </>;
 }
